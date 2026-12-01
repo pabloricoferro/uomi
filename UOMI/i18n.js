@@ -132,7 +132,7 @@
       'about.scroll':  'Scorri in basso',
       'about.title':   'Chi siamo',
       'about.intro':   'Creato da un uomo piccolo con grandi mani.',
-      'about.prose1':  'UOMI \u00e8 uno studio di arte ceramica. Ogni pezzo \u2014 composizioni murali, oggetti indossabili, da collezione \u2014 \u00e8 fatto a mano, in piccoli lotti, con piena attenzione alla texture e al dettaglio.',
+      'about.prose1':  'UOMI \u00e8 uno studio d\'arte ceramica. Ogni pezzo \u2014 composizioni murali, oggetti indossabili, da collezione \u2014 \u00e8 fatto a mano, in piccoli lotti, con piena attenzione alla texture e al dettaglio.',
       'about.prose2':  'Il processo unisce la modellazione a mano e la formulazione delle smaltature con qualcosa di meno tangibile: il tentativo di fermare un\u2019emozione, di dare forma al movimento, di creare qualcosa che senta la vita delle mani che l\u2019hanno fatto. Un lavoro lento nella realt\u00e0 pi\u00f9 veloce che abbiamo mai vissuto.',
 
       'contact.title': 'Contatto & Ordini su Misura',
@@ -207,7 +207,7 @@
       'about.scroll':  'Desl\u00edzate hacia abajo',
       'about.title':   'Sobre UOMI',
       'about.intro':   'Creado por un hombre peque\u00f1o con manos grandes.',
-      'about.prose1':  'UOMI es un estudio de arte cer\u00e1mica. Cada pieza \u2014 composiciones de pared, objetos para usar, coleccionables \u2014 est\u00e1 hecha a mano, en peque\u00f1os lotes, con total atenci\u00f3n a la textura y el detalle.',
+      'about.prose1':  'UOMI es un estudio de arte cer\u00e1mico. Cada pieza \u2014 composiciones de pared, objetos para usar, coleccionables \u2014 est\u00e1 hecha a mano, en peque\u00f1os lotes, con total atenci\u00f3n a la textura y el detalle.',
       'about.prose2':  'El proceso combina el modelado a mano y la formulaci\u00f3n de esmaltes con algo menos tangible: el intento de detener un sentimiento, de darle forma al movimiento, de crear algo que se sienta tan vivo como las manos que lo hicieron. Un trabajo lento en la realidad m\u00e1s r\u00e1pida que hemos vivido.',
 
       'contact.title': 'Contacto & Pedidos Especiales',

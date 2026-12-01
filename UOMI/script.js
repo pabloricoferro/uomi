@@ -20,6 +20,8 @@ if (yearEl) {
     t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
   const $ = (name) => section.querySelector(`[data-part="${name}"]`);
+  const elParts = $("parts");
+  const elMorph = Array.from(section.querySelectorAll('[data-part="morph"]'));
   const elFull = $("body-full");
   const elTop = $("body-top");
   const elBot = $("body-bottom");
@@ -152,6 +154,175 @@ if (yearEl) {
   );
   const hasDebugP = !isNaN(debugP);
 
+  /* ---- Intro: UOMI logo outlines morph (point by point) into the figure ---- */
+  const MORPH_END = 0.12; /* raw scroll progress where the logo has become the figure */
+  const MORPH_N = 220;
+  const LOGO_K = 0.12895;
+  const LOGO_TX = -21.285;
+  const LOGO_TY = -0.684;
+
+  function flattenPath(d) {
+    const tk = d.match(/[a-zA-Z]|-?\d*\.?\d+(?:e-?\d+)?/g) || [];
+    let i = 0, cx = 0, cy = 0, sx = 0, sy = 0, cmd = "";
+    const pts = [];
+    const num = () => parseFloat(tk[i++]);
+    let done = false;
+    while (i < tk.length && !done) {
+      if (/[a-zA-Z]/.test(tk[i])) cmd = tk[i++];
+      switch (cmd) {
+        case "M": case "m": {
+          if (pts.length) { done = true; break; }
+          const x = num(), y = num();
+          cx = cmd === "m" ? cx + x : x; cy = cmd === "m" ? cy + y : y;
+          sx = cx; sy = cy; pts.push([cx, cy]);
+          cmd = cmd === "m" ? "l" : "L";
+          break;
+        }
+        case "L": case "l": {
+          const x = num(), y = num();
+          cx = cmd === "l" ? cx + x : x; cy = cmd === "l" ? cy + y : y;
+          pts.push([cx, cy]);
+          break;
+        }
+        case "C": case "c": {
+          const a = [num(), num(), num(), num(), num(), num()];
+          const r = cmd === "c";
+          const p1 = [a[0] + (r ? cx : 0), a[1] + (r ? cy : 0)];
+          const p2 = [a[2] + (r ? cx : 0), a[3] + (r ? cy : 0)];
+          const p3 = [a[4] + (r ? cx : 0), a[5] + (r ? cy : 0)];
+          const p0 = [cx, cy];
+          for (let k = 1; k <= 24; k++) {
+            const t = k / 24, u = 1 - t;
+            pts.push([
+              u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0],
+              u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1],
+            ]);
+          }
+          cx = p3[0]; cy = p3[1];
+          break;
+        }
+        case "Z": case "z":
+          cx = sx; cy = sy;
+          break;
+        default:
+          done = true;
+      }
+    }
+    return pts;
+  }
+
+  function signedArea(pts) {
+    let a = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const [x1, y1] = pts[i], [x2, y2] = pts[(i + 1) % pts.length];
+      a += x1 * y2 - x2 * y1;
+    }
+    return a / 2;
+  }
+
+  /* Closed polyline -> N points evenly spaced by arc length, consistent winding. */
+  function resampleClosed(pts, n) {
+    let P = pts.slice();
+    const f = P[0], l = P[P.length - 1];
+    if (Math.hypot(f[0] - l[0], f[1] - l[1]) < 1e-6) P.pop();
+    if (signedArea(P) < 0) P.reverse();
+    const cum = [0];
+    for (let i = 0; i < P.length; i++) {
+      const a = P[i], b = P[(i + 1) % P.length];
+      cum.push(cum[i] + Math.hypot(b[0] - a[0], b[1] - a[1]));
+    }
+    const total = cum[cum.length - 1];
+    const out = [];
+    let seg = 0;
+    for (let k = 0; k < n; k++) {
+      const target = (k / n) * total;
+      while (seg < P.length - 1 && cum[seg + 1] < target) seg++;
+      const a = P[seg], b = P[(seg + 1) % P.length];
+      const span = cum[seg + 1] - cum[seg] || 1;
+      const t = (target - cum[seg]) / span;
+      out.push([lerp(a[0], b[0], t), lerp(a[1], b[1], t)]);
+    }
+    return out;
+  }
+
+  function capsulePts(p0, p1, r) {
+    const ang = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]);
+    const pts = [];
+    for (let k = 0; k <= 32; k++) {
+      const t = ang - Math.PI / 2 + (k / 32) * Math.PI;
+      pts.push([p1[0] + r * Math.cos(t), p1[1] + r * Math.sin(t)]);
+    }
+    for (let k = 0; k <= 32; k++) {
+      const t = ang + Math.PI / 2 + (k / 32) * Math.PI;
+      pts.push([p0[0] + r * Math.cos(t), p0[1] + r * Math.sin(t)]);
+    }
+    return pts;
+  }
+
+  function ellipsePts(cx, cy, rx, ry) {
+    const pts = [];
+    for (let k = 0; k < 96; k++) {
+      const t = (k / 96) * Math.PI * 2;
+      pts.push([cx + rx * Math.cos(t), cy + ry * Math.sin(t)]);
+    }
+    return pts;
+  }
+
+  /* Rotate start index of b so that it lines up with a (least squared distance). */
+  function alignStart(a, b) {
+    const n = a.length;
+    let best = 0, bestCost = Infinity;
+    for (let s = 0; s < n; s++) {
+      let c = 0;
+      for (let i = 0; i < n; i += 4) {
+        const q = b[(i + s) % n];
+        c += (a[i][0] - q[0]) ** 2 + (a[i][1] - q[1]) ** 2;
+      }
+      if (c < bestCost) { bestCost = c; best = s; }
+    }
+    return b.map((_, i) => b[(i + best) % n]);
+  }
+
+  const morphFrom = [];
+  const morphTo = [];
+  (function initMorph() {
+    const srcs = Array.from(
+      section.querySelectorAll('[data-part="logo-src"] path')
+    );
+    if (srcs.length !== 6 || elMorph.length !== 6) return;
+    /* Figure at p=0, in the same order as the logo paths. */
+    const targets = [
+      ellipsePts(0, 10, 5, 10),
+      flattenPath(BODY_FULL),
+      capsulePts(ARM_L_0[0], ARM_L_0[3], LIMB_STROKE / 2),
+      capsulePts(ARM_R_0[0], ARM_R_0[3], LIMB_STROKE / 2),
+      capsulePts(LEG_0_L[0], LEG_0_L[2], LIMB_STROKE / 2),
+      capsulePts([6, 90], [6, 128], LIMB_STROKE / 2),
+    ];
+    srcs.forEach((el, i) => {
+      const logo = flattenPath(el.getAttribute("d")).map(([x, y]) => [
+        x * 0.1 * LOGO_K + LOGO_TX,
+        (992 - y * 0.1) * LOGO_K + LOGO_TY,
+      ]);
+      const A = resampleClosed(logo, MORPH_N);
+      const B = alignStart(A, resampleClosed(targets[i], MORPH_N));
+      morphFrom.push(A);
+      morphTo.push(B);
+    });
+  })();
+  const morphReady = morphFrom.length === 6;
+
+  function renderMorph(t) {
+    for (let i = 0; i < 6; i++) {
+      const A = morphFrom[i], B = morphTo[i];
+      let d = "";
+      for (let k = 0; k < A.length; k++) {
+        d += (k ? "L" : "M") + lerp(A[k][0], B[k][0], t).toFixed(3) + "," + lerp(A[k][1], B[k][1], t).toFixed(3);
+      }
+      elMorph[i].setAttribute("d", d + "Z");
+    }
+  }
+
   function update() {
     const rect = section.getBoundingClientRect();
     let range = section.offsetHeight - sticky.offsetHeight;
@@ -163,7 +334,15 @@ if (yearEl) {
       range = Math.max(1, bh - sh);
     }
     const scrolled = -rect.top;
-    const p = hasDebugP ? clamp(debugP, 0, 1) : clamp(scrolled / range, 0, 1);
+    const pRaw = hasDebugP ? clamp(debugP, 0, 1) : clamp(scrolled / range, 0, 1);
+    /* The rest of the animation runs on p, shifted after the logo->figure morph. */
+    const p = morphReady ? clamp((pRaw - MORPH_END) / (1 - MORPH_END), 0, 1) : pRaw;
+    const inMorph = morphReady && pRaw < MORPH_END;
+    if (morphReady) {
+      if (inMorph) renderMorph(easeInOutCubic(pRaw / MORPH_END));
+      elMorph.forEach((m) => m.setAttribute("opacity", inMorph ? "1" : "0"));
+      if (elParts) elParts.setAttribute("opacity", inMorph ? "0" : "1");
+    }
 
     /* Phases before / after cut (used by body-full hide vs split show) */
     const showSplit = p >= 0.36;
@@ -301,7 +480,7 @@ if (yearEl) {
     }
 
     if (hint) {
-      hint.style.setProperty("--hint-op", p > 0.04 ? "0" : "1");
+      hint.style.setProperty("--hint-op", pRaw > 0.02 ? "0" : "1");
     }
   }
 
